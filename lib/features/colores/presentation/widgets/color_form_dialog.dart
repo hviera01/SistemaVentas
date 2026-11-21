@@ -238,6 +238,7 @@ class _ColorFormDialogState extends ConsumerState<ColorFormDialog> {
                             controller: _codigoController,
                             numerico: false,
                             child: TextField(
+                              textCapitalization: TextCapitalization.characters,
                               inputFormatters: [mayusculasInputFormatter],
                               autocorrect: false,
                               enableSuggestions: false,
@@ -254,6 +255,7 @@ class _ColorFormDialogState extends ConsumerState<ColorFormDialog> {
                             controller: _clienteController,
                             numerico: false,
                             child: TextField(
+                              textCapitalization: TextCapitalization.characters,
                               inputFormatters: [mayusculasInputFormatter],
                               autocorrect: false,
                               enableSuggestions: false,
@@ -270,6 +272,7 @@ class _ColorFormDialogState extends ConsumerState<ColorFormDialog> {
                       controller: _descripcionController,
                       numerico: false,
                       child: TextField(
+                        textCapitalization: TextCapitalization.characters,
                         inputFormatters: [mayusculasInputFormatter],
                         autocorrect: false,
                         enableSuggestions: false,
@@ -287,6 +290,7 @@ class _ColorFormDialogState extends ConsumerState<ColorFormDialog> {
                             controller: _ubicacionController,
                             numerico: false,
                             child: TextField(
+                              textCapitalization: TextCapitalization.characters,
                               inputFormatters: [mayusculasInputFormatter],
                               autocorrect: false,
                               enableSuggestions: false,
@@ -302,6 +306,7 @@ class _ColorFormDialogState extends ConsumerState<ColorFormDialog> {
                             controller: _paginaController,
                             numerico: false,
                             child: TextField(
+                              textCapitalization: TextCapitalization.characters,
                               inputFormatters: [mayusculasInputFormatter],
                               autocorrect: false,
                               enableSuggestions: false,
@@ -364,6 +369,7 @@ class _ColorFormDialogState extends ConsumerState<ColorFormDialog> {
                       controller: _observacionesController,
                       numerico: false,
                       child: TextField(
+                        textCapitalization: TextCapitalization.characters,
                         inputFormatters: [mayusculasInputFormatter],
                         autocorrect: false,
                         enableSuggestions: false,

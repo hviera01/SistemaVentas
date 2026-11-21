@@ -488,6 +488,7 @@ class _ColoresScreenState extends ConsumerState<ColoresScreen> {
               onSubmitted: (_) => _buscar(),
               titulo: 'Buscar por código, cliente o descripción...',
               child: TextField(
+                textCapitalization: TextCapitalization.characters,
                 inputFormatters: [mayusculasInputFormatter],
                 autocorrect: false,
                 enableSuggestions: false,

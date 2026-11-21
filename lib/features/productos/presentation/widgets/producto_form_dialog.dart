@@ -3,7 +3,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image/image.dart' as img;
 import '../../data/producto_model.dart';
 import '../../providers/productos_provider.dart';
 import '../../../categorias/providers/categorias_provider.dart';
@@ -14,6 +13,7 @@ import '../../../../core/services/cloudinary_service.dart';
 import '../../../../core/services/remove_bg_service.dart';
 import '../../../../core/widgets/imagen_producto_network.dart';
 import '../../../../core/utils/mayusculas_input_formatter.dart';
+import '../../../../core/utils/foto_producto.dart';
 import '../../../../core/widgets/campo_teclado_compacto.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/exito_transaccion_overlay.dart';
@@ -164,51 +164,6 @@ class _ProductoFormDialogState extends ConsumerState<ProductoFormDialog> {
     super.dispose();
   }
 
-  /// Pregunta en qué formato guardar la foto elegida -pedido explícito del
-  /// dueño-. null si el usuario cierra el diálogo sin elegir (se cancela la
-  /// subida). PNG solo tiene sentido de verdad si después se le va a quitar
-  /// el fondo (ver _quitarFondo) — sin eso, PNG de una foto común no se ve
-  /// distinto a JPG, solo pesa más.
-  Future<String?> _elegirFormatoImagen() {
-    return showDialog<String>(
-      useRootNavigator: false,
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          '¿Guardar la foto como?',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 15),
-        ),
-        content: Text(
-          'PNG permite fondo transparente (útil si después vas a usar "Quitar fondo"); JPG pesa menos.',
-          style: GoogleFonts.poppins(
-            fontSize: 12.5,
-            color: AppColors.gris600,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'jpg'),
-            child: Text(
-              'JPG',
-              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-            ),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFC62828),
-            ),
-            onPressed: () => Navigator.pop(context, 'png'),
-            child: Text(
-              'PNG',
-              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _elegirImagen() async {
     final resultado = await FilePicker.pickFiles(
       type: FileType.custom,
@@ -220,27 +175,19 @@ class _ProductoFormDialogState extends ConsumerState<ProductoFormDialog> {
     final bytesOriginales = archivo.bytes;
     if (bytesOriginales == null) return;
 
-    final formato = await _elegirFormatoImagen();
-    if (formato == null || !mounted) return;
+    // La foto se achica a 1600 px y se pasa a JPG antes de subirla, sin trabar
+    // la pantalla (en web la procesa el navegador, en PC/Android un isolate).
+    setState(() => _subiendoImagen = true);
+    final preparada = await prepararFotoProducto(
+      bytesOriginales,
+      archivo.extension ?? 'jpg',
+    );
+    if (!mounted) return;
+    final bytes = preparada.bytes;
+    final nombreArchivo =
+        '${archivo.name.split('.').first}.${preparada.extension}';
 
-    // Reencodea al formato elegido (paquete `image`, ya usado en el proyecto
-    // para los logos de tickets) — si por algún motivo no se puede decodificar
-    // la imagen (archivo corrupto/formato raro), se sube tal cual vino en vez
-    // de fallar la subida entera.
-    final decodificada = img.decodeImage(bytesOriginales);
-    final bytes = decodificada == null
-        ? bytesOriginales
-        : Uint8List.fromList(
-            formato == 'png'
-                ? img.encodePng(decodificada)
-                : img.encodeJpg(decodificada, quality: 90),
-          );
-    final nombreArchivo = '${archivo.name.split('.').first}.$formato';
-
-    setState(() {
-      _imagenPreviewBytes = bytes;
-      _subiendoImagen = true;
-    });
+    setState(() => _imagenPreviewBytes = bytes);
     try {
       final url = await CloudinaryService().subirImagen(bytes, nombreArchivo);
       if (!mounted) return;
@@ -689,6 +636,7 @@ class _ProductoFormDialogState extends ConsumerState<ProductoFormDialog> {
               controller: _codigoController,
               numerico: false,
               child: TextField(
+                textCapitalization: TextCapitalization.characters,
                 inputFormatters: [mayusculasInputFormatter],
                 autocorrect: false,
                 enableSuggestions: false,
@@ -704,6 +652,7 @@ class _ProductoFormDialogState extends ConsumerState<ProductoFormDialog> {
               controller: _codigoBarrasController,
               numerico: false,
               child: TextField(
+                textCapitalization: TextCapitalization.characters,
                 inputFormatters: [mayusculasInputFormatter],
                 autocorrect: false,
                 enableSuggestions: false,
@@ -730,6 +679,7 @@ class _ProductoFormDialogState extends ConsumerState<ProductoFormDialog> {
         controller: _nombreController,
         numerico: false,
         child: TextField(
+          textCapitalization: TextCapitalization.characters,
           inputFormatters: [mayusculasInputFormatter],
           autocorrect: false,
           enableSuggestions: false,
@@ -744,6 +694,7 @@ class _ProductoFormDialogState extends ConsumerState<ProductoFormDialog> {
         controller: _descripcionController,
         numerico: false,
         child: TextField(
+          textCapitalization: TextCapitalization.characters,
           inputFormatters: [mayusculasInputFormatter],
           autocorrect: false,
           enableSuggestions: false,
@@ -1050,6 +1001,7 @@ class _ProductoFormDialogState extends ConsumerState<ProductoFormDialog> {
           controller: _busquedaComponenteController,
           numerico: false,
           child: TextField(
+            textCapitalization: TextCapitalization.characters,
             inputFormatters: [mayusculasInputFormatter],
             autocorrect: false,
             enableSuggestions: false,

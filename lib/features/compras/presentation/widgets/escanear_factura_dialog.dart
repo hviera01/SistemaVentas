@@ -692,6 +692,7 @@ class _EscanearFacturaDialogState extends ConsumerState<EscanearFacturaDialog> {
             numerico: false,
             titulo: 'No. Factura',
             child: TextField(
+              textCapitalization: TextCapitalization.characters,
               inputFormatters: [mayusculasInputFormatter],
               autocorrect: false,
               enableSuggestions: false,
@@ -1119,6 +1120,7 @@ class _EscanearFacturaDialogState extends ConsumerState<EscanearFacturaDialog> {
         controller: ctrl,
         numerico: false,
         child: TextField(
+          textCapitalization: TextCapitalization.characters,
           inputFormatters: [mayusculasInputFormatter],
           autocorrect: false,
           enableSuggestions: false,
