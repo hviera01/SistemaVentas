@@ -29,7 +29,7 @@ async function enviarDocumentoWhatsApp({ numero, buffer, nombreArchivo, caption 
     });
   });
 
-  const jid = `${numero}@s.whatsapp.net`;
+  const jid = numero.includes('@') ? numero : `${numero}@s.whatsapp.net`;
   await sock.sendMessage(jid, { document: buffer, fileName: nombreArchivo, mimetype: 'application/pdf', caption });
 
   // Le da un respiro a Baileys para que el mensaje termine de mandarse antes

@@ -8,5 +8,5 @@ module.exports = {
   nombreNegocio: 'SUPER COLOR',
   // Números de WhatsApp que reciben el reporte (directores), en formato
   // internacional sin "+" ni espacios (código de país + número).
-  numerosDestino: ['50497485822', '50487361926', '50488330426'],
+  numerosDestino: ['120363401136045180@g.us'],
 };
