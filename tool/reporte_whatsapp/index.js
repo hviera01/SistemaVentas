@@ -34,10 +34,16 @@ function armarCaption(reporte, titulo) {
     `${formatearFecha(reporte.inicio)} al ${formatearFecha(reporte.fin)}`,
     '',
     `Ventas: ${formatearMoneda(reporte.ventasPeriodo)}`,
-    `Compras: ${formatearMoneda(reporte.comprasPeriodo)} (crédito: ${formatearMoneda(reporte.comprasCreditoPeriodo)})`,
+    `Costo: ${formatearMoneda(reporte.costoVentas)}`,
     `Utilidad bruta: ${formatearMoneda(reporte.utilidadBruta)}`,
+    `Gastos: ${formatearMoneda(reporte.gastosPeriodo)}`,
     `Utilidad neta: ${formatearMoneda(reporte.utilidadNeta)}`,
-    `Abonado a proveedores: ${formatearMoneda(reporte.totalAbonosProveedores)}`,
+    '',
+    `Compras contado: ${reporte.cantidadComprasContado} · ${formatearMoneda(reporte.comprasContado)}`,
+    `Compras crédito: ${reporte.cantidadComprasCredito} · ${formatearMoneda(reporte.comprasCredito)}`,
+    `Total compras: ${formatearMoneda(reporte.comprasPeriodo)}`,
+    '',
+    `Abonos a proveedores: ${formatearMoneda(reporte.totalAbonosProveedores)}`,
   ].join('\n');
 }
 

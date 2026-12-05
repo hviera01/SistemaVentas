@@ -1,6 +1,6 @@
 const path = require('path');
 const pino = require('pino');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, fetchLatestWaWebVersion, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
 
 const AUTH_DIR = path.join(__dirname, 'auth_info');
 
@@ -11,7 +11,8 @@ const AUTH_DIR = path.join(__dirname, 'auth_info');
 // permanente.
 async function enviarDocumentoWhatsApp({ numero, buffer, nombreArchivo, caption }) {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }) });
+  const { version } = await fetchLatestWaWebVersion({}).catch(() => ({ version: undefined }));
+  const sock = makeWASocket({ version, auth: state, logger: pino({ level: 'silent' }) });
   sock.ev.on('creds.update', saveCreds);
 
   await new Promise((resolve, reject) => {

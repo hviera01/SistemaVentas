@@ -1,220 +1,235 @@
+const path = require('path');
 const PDFDocument = require('pdfkit');
-const { nombreNegocio } = require('./config');
-const { DIAS_UMBRAL_CLIENTE_INACTIVO } = require('./reporte');
+
+const LOGO = path.join(__dirname, 'logo.png');
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 function formatearMoneda(valor) {
   const monto = Math.round((valor + Number.EPSILON) * 100) / 100;
-  return `L.${monto.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const texto = Math.abs(monto).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${monto < 0 ? '-' : ''}L. ${texto}`;
 }
 
 function formatearFecha(fecha) {
   return fecha.toLocaleDateString('es-HN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-function formatearFechaHora(fecha) {
-  return fecha.toLocaleString('es-HN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+function fechaLarga(fecha) {
+  return `${fecha.getDate()} ${MESES[fecha.getMonth()]} ${fecha.getFullYear()}`;
 }
 
-const COLOR = {
-  marca: '#C62828',
-  marcaOscuro: '#8E1B1B',
-  texto: '#1A1A1A',
-  gris: '#6B7280',
-  grisClaro: '#9CA3AF',
-  fondoCard: '#F7F7F9',
-  borde: '#E9EAEE',
-  verde: '#15803D',
-  fondoVerde: '#EAF7EF',
-  rojo: '#B91C1C',
-  fondoRojo: '#FCEAEA',
+function porcentaje(parte, total) {
+  if (!total) return '—';
+  return `${((parte / total) * 100).toFixed(1)}%`;
+}
+
+const C = {
+  marca: '#D7262E',
+  tinta: '#1C1B1F',
+  suave: '#6E6A66',
+  tenue: '#A39E98',
+  linea: '#E4E0DB',
+  banda: '#F6F3EF',
+  verde: '#1E7B45',
+  rojo: '#C0262D',
+  costo: '#3A3633',
+  gasto: '#E0A526',
 };
 
-const ANCHO_PAGINA = 612; // Letter
-const MARGEN = 40;
-const ANCHO_UTIL = ANCHO_PAGINA - MARGEN * 2;
+const ANCHO = 612;
+const ALTO = 792;
+const M = 44;
+const UTIL = ANCHO - M * 2;
+const LIMITE = ALTO - 56;
 
-// PDF con estética de "dashboard": cabecera de color de marca a todo el
-// ancho, tarjetas KPI con los 3 números que más importan de un vistazo, y
-// el resto del detalle en tarjetas con fondo suave en vez de texto plano.
-// Genera los bytes en memoria (no escribe a disco) para mandarlos directo
-// por WhatsApp.
 function generarPdfReporte({ titulo, reporte }) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'LETTER', margin: 0 });
+    const doc = new PDFDocument({ size: 'LETTER', margin: 0, bufferPages: true });
     const chunks = [];
-    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('data', (c) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    // --- Cabecera ---
-    const altoCabecera = 96;
-    doc.rect(0, 0, ANCHO_PAGINA, altoCabecera).fill(COLOR.marca);
-    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(20).text(nombreNegocio, MARGEN, 26);
-    doc.font('Helvetica').fontSize(12).fillColor('#FBE4E4').text(titulo, MARGEN, 52);
-    doc.fontSize(9.5).fillColor('#F5C6C6').text(`Periodo: ${formatearFecha(reporte.inicio)} al ${formatearFecha(reporte.fin)}`, MARGEN, 70);
+    const t = (texto, x, y, o = {}) => {
+      doc.font(o.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(o.size || 10).fillColor(o.color || C.tinta);
+      doc.text(texto, x, y, { lineBreak: false, width: o.width, align: o.align || 'left', characterSpacing: o.spacing || 0 });
+    };
+    const linea = (x1, y1, x2, color = C.linea, grosor = 0.8) => {
+      doc.moveTo(x1, y1).lineTo(x2, y1).lineWidth(grosor).strokeColor(color).stroke();
+    };
 
-    let y = altoCabecera + 24;
+    let y = 0;
 
-    // --- Tarjetas KPI (Ventas / Utilidad bruta / Utilidad neta) ---
-    const kpis = [
-      { etiqueta: 'Ventas del periodo', valor: reporte.ventasPeriodo, sub: `${reporte.cantidadVentas} facturas` },
-      { etiqueta: 'Utilidad bruta', valor: reporte.utilidadBruta, sub: null },
-      { etiqueta: 'Utilidad neta', valor: reporte.utilidadNeta, sub: null, resaltarSigno: true },
+    function cabecera() {
+      doc.rect(0, 0, ANCHO, 6).fill(C.marca);
+      doc.image(LOGO, M - 4, 22, { height: 74 });
+      t('REPORTE FINANCIERO', M, 34, { size: 8.5, bold: true, color: C.marca, spacing: 2, width: UTIL, align: 'right' });
+      t(titulo.replace('Reporte financiero ', '').replace(/^./, (l) => l.toUpperCase()), M, 48, { size: 24, bold: true, width: UTIL, align: 'right' });
+      t(`${fechaLarga(reporte.inicio)}  —  ${fechaLarga(reporte.fin)}`, M, 78, { size: 10, color: C.suave, width: UTIL, align: 'right' });
+      linea(M, 108, M + UTIL, C.tinta, 1.2);
+      y = 124;
+    }
+
+    function nuevaPagina() {
+      doc.addPage({ size: 'LETTER', margin: 0 });
+      doc.rect(0, 0, ANCHO, 6).fill(C.marca);
+      y = 40;
+    }
+
+    function asegurar(alto) {
+      if (y + alto > LIMITE) nuevaPagina();
+    }
+
+    function seccion(numero, nombre) {
+      asegurar(60);
+      t(numero, M, y, { size: 10, bold: true, color: C.marca });
+      t(nombre.toUpperCase(), M + 24, y, { size: 10, bold: true, spacing: 1.6 });
+      linea(M, y + 18, M + UTIL, C.linea);
+      y += 28;
+    }
+
+    cabecera();
+
+    // ---------- 01 VENTAS ----------
+    seccion('01', 'Ventas');
+
+    t('Total de ventas', M, y, { size: 9.5, color: C.suave });
+    t(formatearMoneda(reporte.ventasPeriodo), M, y + 14, { size: 30, bold: true });
+    t(`${reporte.cantidadVentas} facturas`, M, y + 50, { size: 9.5, color: C.suave });
+
+    const neta = reporte.utilidadNeta;
+    const colorNeta = neta < 0 ? C.rojo : C.verde;
+    t('Margen neto', M, y, { size: 9.5, color: C.suave, width: UTIL, align: 'right' });
+    t(porcentaje(neta, reporte.ventasPeriodo), M, y + 14, { size: 30, bold: true, color: colorNeta, width: UTIL, align: 'right' });
+    t('de cada lempira vendido', M, y + 50, { size: 9.5, color: C.suave, width: UTIL, align: 'right' });
+    y += 70;
+
+    const partes = [
+      { valor: Math.max(reporte.costoVentas, 0), color: C.costo, nombre: 'Costo' },
+      { valor: Math.max(reporte.gastosPeriodo, 0), color: C.gasto, nombre: 'Gastos' },
+      { valor: Math.max(neta, 0), color: C.verde, nombre: 'Utilidad neta' },
     ];
-    const espacioKpi = 12;
-    const anchoKpi = (ANCHO_UTIL - espacioKpi * (kpis.length - 1)) / kpis.length;
-    const altoKpi = 70;
-    kpis.forEach((kpi, i) => {
-      const x = MARGEN + i * (anchoKpi + espacioKpi);
-      const negativo = kpi.resaltarSigno && kpi.valor < 0;
-      const fondo = kpi.resaltarSigno ? (negativo ? COLOR.fondoRojo : COLOR.fondoVerde) : COLOR.fondoCard;
-      const colorValor = kpi.resaltarSigno ? (negativo ? COLOR.rojo : COLOR.verde) : COLOR.texto;
-      doc.roundedRect(x, y, anchoKpi, altoKpi, 10).fill(fondo);
-      doc.fillColor(COLOR.gris).font('Helvetica').fontSize(9).text(kpi.etiqueta.toUpperCase(), x + 14, y + 12, { width: anchoKpi - 28 });
-      doc.fillColor(colorValor).font('Helvetica-Bold').fontSize(15).text(formatearMoneda(kpi.valor), x + 14, y + 30, { width: anchoKpi - 28 });
-      if (kpi.sub) doc.fillColor(COLOR.grisClaro).font('Helvetica').fontSize(8.5).text(kpi.sub, x + 14, y + 52, { width: anchoKpi - 28 });
+    const base = Math.max(reporte.ventasPeriodo, partes.reduce((s, p) => s + p.valor, 0));
+    if (base > 0) {
+      let x = M;
+      for (const p of partes) {
+        const w = (p.valor / base) * UTIL;
+        if (w > 0) doc.rect(x, y, w, 10).fill(p.color);
+        x += w;
+      }
+      if (x < M + UTIL) doc.rect(x, y, M + UTIL - x, 10).fill(C.banda);
+      let xl = M;
+      for (const p of partes) {
+        doc.rect(xl, y + 20, 7, 7).fill(p.color);
+        const etiqueta = `${p.nombre} ${porcentaje(p.valor, reporte.ventasPeriodo)}`;
+        t(etiqueta, xl + 12, y + 19.5, { size: 8.5, color: C.suave });
+        xl += 12 + doc.widthOfString(etiqueta) + 22;
+      }
+      y += 38;
+    }
+
+    const filasVentas = [
+      { signo: '', nombre: 'Total de ventas', valor: reporte.ventasPeriodo, pct: '100%' },
+      { signo: '-', nombre: 'Costo de lo vendido', valor: reporte.costoVentas, pct: porcentaje(reporte.costoVentas, reporte.ventasPeriodo) },
+      { signo: '=', nombre: 'Utilidad bruta', valor: reporte.utilidadBruta, pct: porcentaje(reporte.utilidadBruta, reporte.ventasPeriodo), total: true },
+      { signo: '-', nombre: `Gastos (${reporte.cantidadGastos})`, valor: reporte.gastosPeriodo, pct: porcentaje(reporte.gastosPeriodo, reporte.ventasPeriodo) },
+      { signo: '=', nombre: 'Utilidad neta', valor: neta, pct: porcentaje(neta, reporte.ventasPeriodo), final: true },
+    ];
+    t('CONCEPTO', M + 24, y, { size: 7.5, bold: true, color: C.tenue, spacing: 1.2 });
+    t('MONTO', M, y, { size: 7.5, bold: true, color: C.tenue, spacing: 1.2, width: UTIL - 80, align: 'right' });
+    t('% VENTAS', M, y, { size: 7.5, bold: true, color: C.tenue, spacing: 1.2, width: UTIL - 10, align: 'right' });
+    y += 16;
+    for (const f of filasVentas) {
+      const alto = f.final ? 32 : 24;
+      if (f.final) doc.rect(M, y, UTIL, alto).fill(C.tinta);
+      else if (f.total) doc.rect(M, y, UTIL, alto).fill(C.banda);
+      const ty = y + (alto - 11) / 2;
+      const colorTexto = f.final ? '#FFFFFF' : C.tinta;
+      const colorValor = f.final ? (neta < 0 ? '#FF8A8F' : '#7EE2A8') : C.tinta;
+      t(f.signo, M + 10, ty, { size: 11, bold: true, color: f.final ? '#FFFFFF' : C.marca });
+      t(f.nombre, M + 24, ty, { size: f.final ? 12 : 10.5, bold: f.total || f.final, color: colorTexto });
+      t(formatearMoneda(f.valor), M, ty, { size: f.final ? 13 : 10.5, bold: f.total || f.final, color: colorValor, width: UTIL - 80, align: 'right' });
+      t(f.pct, M, ty, { size: 9.5, color: f.final ? '#CFCAC4' : C.suave, width: UTIL - 10, align: 'right' });
+      if (!f.total && !f.final) linea(M, y + alto, M + UTIL);
+      y += alto;
+    }
+    y += 24;
+
+    // ---------- 02 COMPRAS ----------
+    seccion('02', 'Compras');
+    const anchoCol = (UTIL - 20) / 2;
+    const columnas = [
+      { nombre: 'Al contado', cantidad: reporte.cantidadComprasContado, monto: reporte.comprasContado },
+      { nombre: 'Al crédito', cantidad: reporte.cantidadComprasCredito, monto: reporte.comprasCredito },
+    ];
+    columnas.forEach((col, i) => {
+      const x = M + i * (anchoCol + 20);
+      doc.rect(x, y, 3, 62).fill(i === 0 ? C.tinta : C.marca);
+      t(col.nombre.toUpperCase(), x + 14, y + 2, { size: 8.5, bold: true, color: C.suave, spacing: 1.2 });
+      t(formatearMoneda(col.monto), x + 14, y + 18, { size: 19, bold: true });
+      t(`${col.cantidad} ${col.cantidad === 1 ? 'compra' : 'compras'}  ·  ${porcentaje(col.monto, reporte.comprasPeriodo)} del total`, x + 14, y + 46, { size: 9, color: C.suave });
     });
-    y += altoKpi + 26;
+    y += 72;
+    linea(M, y, M + UTIL, C.tinta, 1.2);
+    y += 12;
+    t('Total de compras', M, y, { size: 12, bold: true });
+    t(`${reporte.cantidadCompras} ${reporte.cantidadCompras === 1 ? 'compra' : 'compras'}`, M + 120, y + 1.5, { size: 9.5, color: C.suave });
+    t(formatearMoneda(reporte.comprasPeriodo), M, y - 1, { size: 14, bold: true, width: UTIL, align: 'right' });
+    y += 34;
 
-    // --- Tarjeta: Detalle del periodo ---
-    function filaDetalle(yFila, etiqueta, valor, { destacado = false, indent = 0 } = {}) {
-      doc
-        .font(destacado ? 'Helvetica-Bold' : 'Helvetica')
-        .fontSize(destacado ? 11.5 : 10.5)
-        .fillColor(destacado ? COLOR.marca : COLOR.texto)
-        .text(`${' '.repeat(indent)}${etiqueta}`, MARGEN + 18, yFila, { continued: true, width: 320 })
-        .text(valor, { align: 'right', width: ANCHO_UTIL - 36 - 320 });
-    }
-
-    const filasDetalle = [
-      { etiqueta: `Ventas (${reporte.cantidadVentas} facturas)`, valor: reporte.ventasPeriodo },
-      { etiqueta: `Compras (${reporte.cantidadCompras} facturas)`, valor: reporte.comprasPeriodo },
-      { etiqueta: 'de las cuales al crédito', valor: reporte.comprasCreditoPeriodo, indent: 2 },
-      { etiqueta: 'Costo de lo vendido', valor: reporte.costoVentas },
-      { etiqueta: 'Utilidad bruta', valor: reporte.utilidadBruta, destacado: true },
-      { etiqueta: 'Gastos (egresos)', valor: reporte.gastosPeriodo },
-      { etiqueta: 'Utilidad neta', valor: reporte.utilidadNeta, destacado: true },
-    ];
-    const altoTituloCard = 34;
-    const altoFila = 22;
-    const altoCardDetalle = altoTituloCard + filasDetalle.length * altoFila + 12;
-
-    doc.roundedRect(MARGEN, y, ANCHO_UTIL, altoCardDetalle, 10).fillAndStroke(COLOR.fondoCard, COLOR.borde);
-    doc.fillColor(COLOR.texto).font('Helvetica-Bold').fontSize(12.5).text('Detalle del periodo', MARGEN + 18, y + 14);
-    let yFila = y + altoTituloCard;
-    for (const f of filasDetalle) {
-      filaDetalle(yFila, f.etiqueta, formatearMoneda(f.valor), { indent: f.indent ?? 0, destacado: f.destacado ?? false });
-      yFila += altoFila;
-    }
-    y += altoCardDetalle + 20;
-
-    // --- Tarjeta: Abonos a proveedores ---
-    const sinAbonos = reporte.abonosPorProveedor.length === 0;
-    const altoCardProveedores = sinAbonos
-      ? altoTituloCard + 26
-      : altoTituloCard + reporte.abonosPorProveedor.length * altoFila + altoFila + 12;
-
-    doc.roundedRect(MARGEN, y, ANCHO_UTIL, altoCardProveedores, 10).fillAndStroke(COLOR.fondoCard, COLOR.borde);
-    doc.fillColor(COLOR.texto).font('Helvetica-Bold').fontSize(12.5).text('Abonos a proveedores (compras a crédito)', MARGEN + 18, y + 14);
-    yFila = y + altoTituloCard;
-    if (sinAbonos) {
-      doc.font('Helvetica').fontSize(10).fillColor(COLOR.gris).text('Sin abonos a proveedores en este periodo.', MARGEN + 18, yFila);
+    // ---------- 03 ABONOS A PROVEEDORES ----------
+    seccion('03', 'Abonos a proveedores');
+    const lista = reporte.abonosPorProveedor;
+    if (lista.length === 0) {
+      t('Sin abonos a proveedores en este periodo.', M, y, { size: 10, color: C.suave });
+      y += 30;
     } else {
-      for (const a of reporte.abonosPorProveedor) {
-        filaDetalle(yFila, a.proveedor, formatearMoneda(a.total));
-        yFila += altoFila;
-      }
-      // Línea separadora antes del total.
-      doc.moveTo(MARGEN + 18, yFila + 2).lineTo(MARGEN + ANCHO_UTIL - 18, yFila + 2).strokeColor(COLOR.borde).lineWidth(1).stroke();
-      filaDetalle(yFila + 8, 'Total abonado a proveedores', formatearMoneda(reporte.totalAbonosProveedores), { destacado: true });
+      const encabezadoTabla = () => {
+        t('PROVEEDOR', M + 10, y, { size: 7.5, bold: true, color: C.tenue, spacing: 1.2 });
+        t('ABONOS', M, y, { size: 7.5, bold: true, color: C.tenue, spacing: 1.2, width: UTIL - 230, align: 'right' });
+        t('PARTICIPACIÓN', M + UTIL - 210, y, { size: 7.5, bold: true, color: C.tenue, spacing: 1.2 });
+        t('MONTO', M, y, { size: 7.5, bold: true, color: C.tenue, spacing: 1.2, width: UTIL - 10, align: 'right' });
+        y += 16;
+      };
+      encabezadoTabla();
+      const mayor = lista[0].total || 1;
+      lista.forEach((a, i) => {
+        if (y + 26 > LIMITE) {
+          nuevaPagina();
+          encabezadoTabla();
+        }
+        if (i % 2 === 0) doc.rect(M, y, UTIL, 26).fill(C.banda);
+        const ty = y + 8;
+        doc.font('Helvetica').fontSize(10);
+        let nombre = a.proveedor;
+        while (doc.widthOfString(nombre) > UTIL - 300 && nombre.length > 4) nombre = `${nombre.slice(0, -2)}…`;
+        t(nombre, M + 10, ty, { size: 10 });
+        t(String(a.cantidad), M, ty, { size: 10, color: C.suave, width: UTIL - 230, align: 'right' });
+        const anchoBarra = 80 * (a.total / mayor);
+        doc.rect(M + UTIL - 210, ty + 2, 80, 6).fill(C.linea);
+        doc.rect(M + UTIL - 210, ty + 2, Math.max(anchoBarra, 1.5), 6).fill(C.marca);
+        t(porcentaje(a.total, reporte.totalAbonosProveedores), M + UTIL - 124, ty, { size: 8.5, color: C.suave });
+        t(formatearMoneda(a.total), M, ty, { size: 10, bold: true, width: UTIL - 10, align: 'right' });
+        y += 26;
+      });
+      asegurar(40);
+      linea(M, y, M + UTIL, C.tinta, 1.2);
+      y += 12;
+      t('Total abonado', M + 10, y, { size: 12, bold: true });
+      t(`${reporte.cantidadAbonos} abonos · ${lista.length} ${lista.length === 1 ? 'proveedor' : 'proveedores'}`, M + 110, y + 1.5, { size: 9.5, color: C.suave });
+      t(formatearMoneda(reporte.totalAbonosProveedores), M, y - 1, { size: 14, bold: true, color: C.marca, width: UTIL - 10, align: 'right' });
+      y += 30;
     }
-    y += altoCardProveedores + 20;
 
-    // Las tarjetas de arriba ya venían asumiendo que todo cabe en una sola
-    // página (nunca hubo paginación en este archivo); las 3 tarjetas nuevas
-    // de Resumen de Clientes sí pueden empujar el contenido más allá del
-    // alto de una página Carta (792pt), así que cada una se asegura antes de
-    // dibujarse de que le alcance el espacio, y si no, abre una página
-    // nueva -mismo tamaño/margen que la primera- y sigue ahí.
-    const ALTO_PAGINA = 792; // Letter
-    const MARGEN_INFERIOR_SEGURO = 70;
-    function asegurarEspacio(alturaNecesaria) {
-      if (y + alturaNecesaria > ALTO_PAGINA - MARGEN_INFERIOR_SEGURO) {
-        doc.addPage({ size: 'LETTER', margin: 0 });
-        y = MARGEN;
-      }
+    const rango = doc.bufferedPageRange();
+    const ahora = new Date();
+    const generado = `Generado el ${formatearFecha(ahora)} a las ${ahora.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' })}`;
+    for (let i = rango.start; i < rango.start + rango.count; i++) {
+      doc.switchToPage(i);
+      linea(M, ALTO - 44, M + UTIL);
+      t('SUPER COLOR  ·  LA DECISIÓN CORRECTA', M, ALTO - 34, { size: 7.5, bold: true, color: C.tenue, spacing: 1.2 });
+      t(`${generado}   ·   Pág. ${i + 1} de ${rango.count}`, M, ALTO - 34, { size: 7.5, color: C.tenue, width: UTIL, align: 'right' });
     }
-
-    // --- Tarjeta: Resumen de Clientes · Mejores clientes (Top 5) ---
-    const mejoresClientes = (reporte.clientesTop || []).slice(0, 5);
-    const sinMejoresClientes = mejoresClientes.length === 0;
-    const altoCardMejoresClientes = sinMejoresClientes ? altoTituloCard + 26 : altoTituloCard + mejoresClientes.length * altoFila + 12;
-    asegurarEspacio(altoCardMejoresClientes);
-
-    doc.roundedRect(MARGEN, y, ANCHO_UTIL, altoCardMejoresClientes, 10).fillAndStroke(COLOR.fondoCard, COLOR.borde);
-    doc.fillColor(COLOR.texto).font('Helvetica-Bold').fontSize(12.5).text('Resumen de Clientes · Mejores clientes (Top 5)', MARGEN + 18, y + 14);
-    yFila = y + altoTituloCard;
-    if (sinMejoresClientes) {
-      doc.font('Helvetica').fontSize(10).fillColor(COLOR.gris).text('Sin compras de clientes identificados en este periodo.', MARGEN + 18, yFila);
-    } else {
-      for (const c of mejoresClientes) {
-        filaDetalle(yFila, c.cliente, `${formatearMoneda(c.totalComprado)} · ticket ${formatearMoneda(c.ticketPromedio)}`);
-        yFila += altoFila;
-      }
-    }
-    y += altoCardMejoresClientes + 20;
-
-    // --- Tarjeta: Ventas a nombres no registrados (Top 5) ---
-    const noRegistrados = (reporte.ventasNoRegistradas || []).slice(0, 5);
-    const sinNoRegistrados = noRegistrados.length === 0;
-    const altoCardNoRegistrados = sinNoRegistrados ? altoTituloCard + 26 : altoTituloCard + noRegistrados.length * altoFila + 12;
-    asegurarEspacio(altoCardNoRegistrados);
-
-    doc.roundedRect(MARGEN, y, ANCHO_UTIL, altoCardNoRegistrados, 10).fillAndStroke(COLOR.fondoCard, COLOR.borde);
-    doc.fillColor(COLOR.texto).font('Helvetica-Bold').fontSize(12.5).text('Ventas a nombres no registrados (Top 5)', MARGEN + 18, y + 14);
-    yFila = y + altoTituloCard;
-    if (sinNoRegistrados) {
-      doc.font('Helvetica').fontSize(10).fillColor(COLOR.gris).text('Todas las ventas con nombre quedaron vinculadas a un cliente registrado.', MARGEN + 18, yFila);
-    } else {
-      for (const v of noRegistrados) {
-        filaDetalle(yFila, v.nombre, `${formatearMoneda(v.totalComprado)} · ${v.cantidadVentas} venta(s)`);
-        yFila += altoFila;
-      }
-    }
-    y += altoCardNoRegistrados + 20;
-
-    // --- Tarjeta: Clientes inactivos ---
-    const inactivos = reporte.clientesInactivos || [];
-    const inactivosAMostrar = inactivos.slice(0, 8);
-    const sinInactivos = inactivos.length === 0;
-    const hayMasInactivos = inactivos.length > inactivosAMostrar.length;
-    const altoCardInactivos = sinInactivos
-      ? altoTituloCard + 26
-      : altoTituloCard + 22 + inactivosAMostrar.length * altoFila + (hayMasInactivos ? altoFila : 0) + 12;
-    asegurarEspacio(altoCardInactivos);
-
-    doc.roundedRect(MARGEN, y, ANCHO_UTIL, altoCardInactivos, 10).fillAndStroke(COLOR.fondoCard, COLOR.borde);
-    doc.fillColor(COLOR.texto).font('Helvetica-Bold').fontSize(12.5).text(`Clientes inactivos (+${DIAS_UMBRAL_CLIENTE_INACTIVO} días sin comprar)`, MARGEN + 18, y + 14);
-    yFila = y + altoTituloCard;
-    if (sinInactivos) {
-      doc.font('Helvetica').fontSize(10).fillColor(COLOR.gris).text(`Ningún cliente activo lleva más de ${DIAS_UMBRAL_CLIENTE_INACTIVO} días sin comprar.`, MARGEN + 18, yFila);
-    } else {
-      doc.font('Helvetica-Bold').fontSize(10.5).fillColor(COLOR.marca).text(`${inactivos.length} cliente(s) inactivo(s)`, MARGEN + 18, yFila);
-      yFila += 22;
-      for (const c of inactivosAMostrar) {
-        const detalle = c.diasSinComprar === null ? 'Nunca ha comprado' : `Hace ${c.diasSinComprar} días`;
-        filaDetalle(yFila, c.nombreCompleto, detalle);
-        yFila += altoFila;
-      }
-      if (hayMasInactivos) {
-        doc.font('Helvetica').fontSize(9).fillColor(COLOR.grisClaro).text(`+ ${inactivos.length - inactivosAMostrar.length} más...`, MARGEN + 18, yFila);
-      }
-    }
-    y += altoCardInactivos + 20;
-
-    // --- Pie ---
-    doc.font('Helvetica').fontSize(8).fillColor(COLOR.grisClaro).text(`Generado automáticamente el ${formatearFechaHora(new Date())}`, MARGEN, y, { width: ANCHO_UTIL, align: 'center' });
-
     doc.end();
   });
 }
