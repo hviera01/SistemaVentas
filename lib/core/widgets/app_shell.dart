@@ -11,6 +11,7 @@ import '../services/actualizacion_service.dart';
 import '../version_app.dart';
 import '../widgets/actualizacion_dialog.dart';
 import '../widgets/side_menu.dart';
+import '../widgets/decoracion_navidad.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/dispositivos/providers/dispositivos_provider.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
@@ -292,6 +293,28 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   Widget _barraSuperior(dynamic usuario) {
+    return SizedBox(
+      width: double.infinity,
+      height: 64,
+      child: Stack(
+        children: [
+          Positioned.fill(child: _contenidoBarraSuperior(usuario)),
+          if (esTemporadaNavidad)
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: GuirnaldaNavidad(
+                colores: [Color(0xFFFACC15), Color(0xFF4ADE80), Color(0xFFF8FAFC), Color(0xFF7DD3FC)],
+                cable: Color(0xFF14532D),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _contenidoBarraSuperior(dynamic usuario) {
     return SizedBox(
       width: double.infinity,
       height: 64,

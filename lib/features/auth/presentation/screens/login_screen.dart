@@ -7,6 +7,7 @@ import '../../../../core/utils/face_id_storage.dart';
 import '../../../../core/utils/tablet_utils_stub.dart' if (dart.library.html) '../../../../core/utils/tablet_utils_web.dart' as tactil;
 import '../../../../core/utils/webauthn.dart';
 import '../../../../core/widgets/face_id_icon.dart';
+import '../../../../core/widgets/decoracion_navidad.dart';
 import '../../providers/auth_provider.dart';
 import '../../../../core/utils/mayusculas_input_formatter.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -143,6 +144,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ),
+          if (esTemporadaNavidad) const NevadaNavidad(),
           Center(
             child: SingleChildScrollView(
               child: Container(
@@ -169,7 +171,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
+                          GorroNavidadSobreLogo(
+                            lado: 108,
+                            logo: Container(
                             width: 108,
                             height: 108,
                             decoration: BoxDecoration(
@@ -193,6 +197,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                             ),
+                          ),
                           ),
                           const SizedBox(height: 26),
                           Text(
