@@ -265,8 +265,19 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ? const SizedBox()
                     : IndexedStack(
                         index: tabsState.indiceActivo,
+                        // Cada pestaña lleva su propia key (su id): sin
+                        // esto, al cerrar una pestaña Flutter reutilizaba el
+                        // estado por POSICIÓN y la pantalla de la pestaña
+                        // cerrada (p. ej. Registrar Venta) quedaba pegada en
+                        // el lugar de la siguiente, con el tabId viejo y sin
+                        // F10/F12 -reportado por el dueño-.
                         children: tabsState.tabs
-                            .map((t) => t.contenido)
+                            .map(
+                              (t) => KeyedSubtree(
+                                key: ValueKey('tab_${t.id}'),
+                                child: t.contenido,
+                              ),
+                            )
                             .toList(),
                       ),
               ),
