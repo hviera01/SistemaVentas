@@ -30,6 +30,28 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  // Una GlobalKey por pestaña abierta. IndexedStack envuelve cada hijo en
+  // un Visibility SIN key, así que una ValueKey en el hijo no alcanzaba: al
+  // cerrar una pestaña, todas las que estaban a su derecha se corrían de
+  // lugar y Flutter las creaba de nuevo desde cero (se perdía el carrito de
+  // una venta/compra a medio hacer, lo escrito, la pantalla abierta dentro
+  // de la pestaña, etc.). Con GlobalKey Flutter MUEVE el estado de cada
+  // pestaña a su nueva posición en vez de recrearlo. Se limpian las keys de
+  // las pestañas que ya se cerraron.
+  final Map<String, GlobalKey> _keysPestanas = {};
+
+  List<Widget> _contenidoPestanas(List<TabItem> tabs, [String sufijo = '']) {
+    final claves = {for (final t in tabs) '${t.id}$sufijo'};
+    _keysPestanas.removeWhere((clave, _) => !claves.contains(clave));
+    return [
+      for (final t in tabs)
+        KeyedSubtree(
+          key: _keysPestanas.putIfAbsent('${t.id}$sufijo', () => GlobalKey()),
+          child: t.contenido,
+        ),
+    ];
+  }
+
   bool _menuAbierto = false;
   bool _dialogoActualizacionAbierto = false;
 
@@ -271,14 +293,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                         // cerrada (p. ej. Registrar Venta) quedaba pegada en
                         // el lugar de la siguiente, con el tabId viejo y sin
                         // F10/F12 -reportado por el dueño-.
-                        children: tabsState.tabs
-                            .map(
-                              (t) => KeyedSubtree(
-                                key: ValueKey('tab_${t.id}'),
-                                child: t.contenido,
-                              ),
-                            )
-                            .toList(),
+                        children: _contenidoPestanas(tabsState.tabs),
                       ),
               ),
             ],
@@ -316,7 +331,12 @@ class _AppShellState extends ConsumerState<AppShell> {
               right: 0,
               bottom: 0,
               child: GuirnaldaNavidad(
-                colores: [Color(0xFFFACC15), Color(0xFF4ADE80), Color(0xFFF8FAFC), Color(0xFF7DD3FC)],
+                colores: [
+                  Color(0xFFFACC15),
+                  Color(0xFF4ADE80),
+                  Color(0xFFF8FAFC),
+                  Color(0xFF7DD3FC),
+                ],
                 cable: Color(0xFF14532D),
               ),
             ),
@@ -481,30 +501,30 @@ class _AppShellState extends ConsumerState<AppShell> {
                   Icon(
                     tab.icono,
                     size: 16,
-                    color: activo
-                        ? AppColors.rojo
-                        : AppColors.gris500,
+                    color: activo ? AppColors.rojo : AppColors.gris500,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     tab.titulo,
                     style: GoogleFonts.poppins(
                       fontSize: 12.5,
-                      color: activo
-                          ? AppColors.rojo
-                          : AppColors.gris600,
+                      color: activo ? AppColors.rojo : AppColors.gris600,
                       fontWeight: activo ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
                   if (tab.cerrable) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () =>
                           ref.read(tabsProvider.notifier).cerrarTab(tab.id),
-                      child: Icon(
-                        Icons.close,
-                        size: 14,
-                        color: AppColors.gris400,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.close,
+                          size: 14,
+                          color: AppColors.gris400,
+                        ),
                       ),
                     ),
                   ],
